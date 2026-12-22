@@ -1,3 +1,4 @@
+import { guard } from './activity.ts'
 import {
   ChannelType,
   Events,
@@ -25,6 +26,7 @@ export function settings(store: Store, g: string) {
 export function listen(client: Client, store: Store) {
   async function welcome(m: GuildMember, join: boolean) {
     if (m.user.bot) return
+    if (join && (await guard(m, store))) return
     const cfg = settings(store, m.guild.id)
     const role = m.guild.roles.cache.get(cfg.get('cargo'))
     if (

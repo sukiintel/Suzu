@@ -1,3 +1,4 @@
+import { settings } from './community.ts'
 import { community } from './community.ts'
 import { modes } from './games.ts'
 import {
@@ -112,6 +113,37 @@ choice(
     .setMaxLength(80),
 )
 add('temporada', 'Veja o ranking de XP do mês em UTC.')
+number(
+  choice(
+    add('leiloar', 'Reserve um item por uma hora e defina o lance inicial.'),
+    goods,
+  ),
+)
+add('leiloes', 'Consulte itens e lances mínimos.')
+number(add('lance', 'Faça um lance em Rin.')).addIntegerOption((o) =>
+  o
+    .setName('id')
+    .setDescription('Número do leilão')
+    .setMinValue(1)
+    .setRequired(true),
+)
+choice(add('imovel', 'Compre pelo nome, receba o aluguel ou venda por 80%.'), [
+  'consultar',
+  'Estúdio',
+  'Loft',
+  'Cobertura',
+  'receber',
+  'vender',
+])
+number(member(add('contratar', 'Reserve um salário para um turno na empresa.')))
+choice(add('contrato', 'Veja propostas, aceite, recuse ou cancele pelo ID.'), [
+  'listar',
+  'aceitar',
+  'recusar',
+  'cancelar',
+]).addIntegerOption((o) =>
+  o.setName('id').setDescription('Número do contrato').setMinValue(1),
+)
 const economy = new Set(list.map((c) => c.name))
 const powers = {
   advertir: P.ModerateMembers,
@@ -156,6 +188,23 @@ choice(
 body(
   add('sortear', 'Sorteie entre nomes separados por vírgula.', P.ManageGuild),
 )
+choice(
+  add(
+    'antiraid',
+    'Ative os alertas neste canal privado da equipe.',
+    P.ManageGuild,
+  ),
+  ['ativar', 'desativar'],
+)
+choice(add('xp', 'Controle o XP por mensagens e voz.', P.ManageGuild), [
+  'ativar',
+  'desativar',
+])
+add(
+  'dashboard',
+  'Baixe o painel do servidor para abrir no navegador.',
+  P.ManageGuild,
+)
 export const extra = list
 export function permitted(name: string, permissions: bigint) {
   const c = list.find((c) => c.name === name)
@@ -194,6 +243,34 @@ export async function execute(
     channel = i.channel
   if (!permitted(cmd, i.memberPermissions.bitfield))
     throw new Notice('Sem permissão para este comando.')
+  if (cmd === 'xp') {
+    settings(store, g).set('xp', value === 'ativar' ? 'on' : 'off')
+    return value === 'ativar'
+      ? 'XP de atividade ligado.'
+      : 'XP de atividade desligado.'
+  }
+  if (cmd === 'antiraid') {
+    if (value === 'ativar') {
+      if (process.env.MEMBER_EVENTS !== 'true')
+        throw new Notice(
+          'Ative Server Members Intent e MEMBER_EVENTS=true para monitorar entradas.',
+        )
+      if (
+        channel?.type !== ChannelType.GuildText ||
+        channel.permissionsFor(guild.roles.everyone)?.has(P.ViewChannel) ||
+        !channel
+          .permissionsFor(i.client.user)
+          ?.has([P.SendMessages, P.ViewChannel])
+      )
+        throw new Notice(
+          'Use um canal da equipe privado com acesso para a Suzu.',
+        )
+    }
+    settings(store, g).set('raid', value === 'ativar' ? i.channelId : '')
+    return value === 'ativar'
+      ? 'Monitoramento ativo. Alertas neste canal.'
+      : 'Monitoramento desativado.'
+  }
   const target = person ? await guild.members.fetch(person.id) : undefined
   if (target?.user.bot) throw new Notice('Selecione uma pessoa.')
   if (['automacao', 'painel', 'sortear'].includes(cmd))
@@ -206,6 +283,7 @@ export async function execute(
       n,
       target: person?.id,
       value,
+      ref: o.getInteger('id') ?? 0,
       move: o.getString('jogada') ?? '',
       id: i.id,
     })

@@ -1,3 +1,4 @@
+import { salary, trade } from './trade.ts'
 import { turn } from './games.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { randomInt } from 'node:crypto'
@@ -32,6 +33,7 @@ type Request = {
   u: string
   cmd: string
   move?: string
+  ref?: number
   target?: string
   value?: string
   n?: number
@@ -125,6 +127,13 @@ export function play(
   function run() {
     const a = user()
     switch (cmd) {
+      case 'leiloar':
+      case 'leiloes':
+      case 'lance':
+      case 'imovel':
+      case 'contratar':
+      case 'contrato':
+        return trade(db, g, u, cmd, value, n, r.ref ?? 0, target, now)
       case 'perfil':
       case 'conquistas': {
         const p = user(target || u)
@@ -215,7 +224,11 @@ export function play(
         wait(cmd, delay)
         cash(reward)
         xp(15)
-        return '+' + reward + ' Rin · +15 XP'
+        return (
+          '+' +
+          (reward + (cmd === 'trabalhar' ? salary(db, g, u, now) : 0)) +
+          ' Rin · +15 XP'
+        )
       }
       case 'profissao':
         db.prepare('UPDATE users SET job=? WHERE g=? AND u=?').run(value, g, u)

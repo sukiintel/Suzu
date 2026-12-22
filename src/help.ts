@@ -11,11 +11,11 @@ const groups = [
   ['Perfil e jogos', 'perfil bio conquistas rep rank temporada jogar partida'],
   [
     'Economia',
-    'diario semanal trabalhar profissao empresa saldo extrato pagar banco',
+    'diario semanal trabalhar profissao empresa contratar contrato imovel saldo extrato pagar banco',
   ],
   [
     'Itens e mercado',
-    'loja comprar inventario fabricar presentear mercado anunciar oferta',
+    'loja comprar inventario fabricar presentear mercado anunciar oferta leiloar leiloes lance',
   ],
   [
     'Comunidade',
@@ -23,7 +23,7 @@ const groups = [
   ],
   [
     'Administração',
-    'painel automacao automod casos advertir silenciar expulsar banir limpar',
+    'painel dashboard xp antiraid automacao automod casos advertir silenciar expulsar banir limpar',
   ],
 ]
 export function help(bits: bigint, color: number, page = '0') {
@@ -36,7 +36,8 @@ export function help(bits: bigint, color: number, page = '0') {
           names.split(' ').includes(c.name) &&
           (c.name === 'configurar'
             ? Boolean(bits & (P.ManageGuild | P.Administrator))
-            : ['suzu','ping','status','ajuda'].includes(c.name) || permitted(c.name, bits)),
+            : ['suzu', 'ping', 'status', 'ajuda'].includes(c.name) ||
+              permitted(c.name, bits)),
       ),
     }))
     .filter((p) => p.rows.length)
