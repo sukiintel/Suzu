@@ -1,5 +1,5 @@
 import { REST, Routes } from 'discord.js'
-import { commands } from './commands.ts'
+import { all as commands } from './sync.ts'
 import { failure, logger, readConfig, registration } from './config.ts'
 
 const env = readConfig(registration)
