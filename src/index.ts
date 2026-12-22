@@ -1,3 +1,8 @@
+import { watch } from './activity.ts'
+import { settle } from './trade.ts'
+import { dashboard } from './dashboard.ts'
+import { localPanel } from './web.ts'
+import { profile } from './profile.ts'
 import { help } from './help.ts'
 import { listen } from './community.ts'
 import { snapshot } from './backup.ts'
@@ -22,6 +27,8 @@ const log = logger(env.LOG_LEVEL)
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildVoiceStates,
     ...(process.env.MEMBER_EVENTS === 'true'
       ? [GatewayIntentBits.GuildMembers]
       : []),
@@ -45,6 +52,23 @@ const store = (() => {
 })()
 
 listen(client, store)
+watch(client, store)
+const web =
+  process.env.LOCAL_PANEL === 'true' && process.env.GUILD_ID
+    ? localPanel(store, process.env.GUILD_ID)
+    : undefined
+web
+  ?.on('error', () => log.error('Painel local indisponível'))
+  .listen(8787, '127.0.0.1')
+const settleDue = () => {
+  try {
+    settle(store.db)
+  } catch (e) {
+    log.error(failure(e), 'Falha na liquidação')
+  }
+}
+settleDue()
+setInterval(settleDue, 15000).unref()
 client.once(Events.ClientReady, (ready) => {
   log.info('Suzu online')
   sync(ready, store)
@@ -80,6 +104,17 @@ client.on(Events.Error, (error) =>
   log.error(failure(error), 'Falha no cliente'),
 )
 client.on(Events.InteractionCreate, async (i) => {
+  if (i.isButton() && i.inGuild() && i.customId.startsWith('perfil:')) {
+    try {
+      const [, uid, page] = i.customId.split(':')
+      await i.deferUpdate()
+      const who = await i.client.users.fetch(uid)
+      await i.editReply(profile(store, i.guildId, who, i.user.id === uid, page))
+    } catch (e) {
+      log.warn(failure(e), 'Perfil indisponível')
+    }
+    return
+  }
   if (i.isStringSelectMenu() && i.customId === 'suzu-help' && i.inGuild()) {
     await i
       .update(
@@ -98,15 +133,29 @@ client.on(Events.InteractionCreate, async (i) => {
       await i.deferReply({ flags: MessageFlags.Ephemeral })
       if (!i.inCachedGuild())
         throw new Notice('Servidor indisponível. Tente novamente.')
+      if (i.commandName === 'dashboard') {
+        if (!i.memberPermissions.has(PermissionFlagsBits.ManageGuild))
+          throw new Notice('Exige Gerenciar servidor.')
+        await i.editReply({
+          files: [
+            {
+              attachment: Buffer.from(dashboard(store, i.guildId)),
+              name: 'suzu.html',
+            },
+          ],
+        })
+        return
+      }
       const message = await execute(store, i)
       const embed = new EmbedBuilder()
         .setTitle('suzu.  /  ' + i.commandName)
         .setColor(themes[store.theme(i.guildId)])
         .setDescription(message)
-      if (i.commandName === 'perfil')
-        embed.setThumbnail(
-          (i.options.getUser('membro') ?? i.user).displayAvatarURL(),
-        )
+      if (i.commandName === 'perfil') {
+        const who = i.options.getUser('membro') ?? i.user
+        await i.editReply(profile(store, i.guildId, who, who.id === i.user.id))
+        return
+      }
       await i.editReply({ embeds: [embed] })
       return
     }
@@ -158,6 +207,7 @@ client.on(Events.InteractionCreate, async (i) => {
 let stopping = false
 async function stop(code: number) {
   if (stopping) return
+  web?.close()
   stopping = true
   process.exitCode = code
   try {

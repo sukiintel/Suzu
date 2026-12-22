@@ -1,6 +1,6 @@
 # suzu. · Foundation
 
-Bot modular para Discord em português brasileiro. Versão 0.2.0-alpha.
+Bot modular para Discord em português brasileiro. Versão 0.3.0-alpha.
 
 ## Comandos
 
@@ -28,7 +28,7 @@ Os testes usam bancos temporários, sem conexão com o Discord. O workflow Found
 
 ## Configuração do Discord
 
-1. Crie uma aplicação no Discord Developer Portal e instale o bot no servidor de teste com os escopos bot e applications.commands. Permita visualizar o canal, enviar mensagens e incorporar links. Por padrão é usado apenas Guilds.
+1. Crie uma aplicação no Discord Developer Portal e instale o bot no servidor de teste com os escopos bot e applications.commands. Permita visualizar o canal, enviar mensagens e incorporar links. A Suzu usa Guilds, GuildMessages e GuildVoiceStates. O conteúdo de mensagens não é necessário.
 2. Use as variáveis do painel ou copie .env.example para .env localmente. Defina DISCORD_TOKEN com o token do bot, APPLICATION_ID com o ID da aplicação e GUILD_ID com o ID do servidor. Mantenha o token fora do Git, dos logs e de mensagens.
 3. Para registrar os comandos no servidor indicado, execute npm run register. Repita quando as definições mudarem. O registro atualiza comandos por nome, preserva os demais e não remove nomes antigos. Em caso de falha parcial, corrija a configuração e repita.
 4. Execute npm start. Teste /ajuda com e sem Gerenciar servidor. Altere o tema e reinicie para verificar /suzu.
@@ -69,4 +69,18 @@ O banco contém IDs, saldos, perfis, partidas, denúncias, motivos e lembretes. 
 
 Para restaurar, pare a Suzu, preserve o diretório completo, copie o snapshot escolhido para um novo caminho vazio e ajuste DATABASE_PATH. Não misture os arquivos WAL antigos. Confira /status, /saldo e /perfil antes de liberar o acesso.
 
-Esta versão não inclui painel web, contratos, imóveis, leilões, XP de voz ou chat, recursos de punições ou proteção avançada contra raids. O workflow de testes não executa deploy.
+## V0.3 · Perfil e atividade
+
+- /perfil abre Perfil e Atividade. Patrimônio é exclusivo do titular. O ranking usa XP e desempata pelo ID.
+- /xp controla atividade por servidor. Por padrão, uma mensagem elegível rende 2 XP por minuto, sem ler ou armazenar conteúdo. A voz rende 4 XP por cinco minutos com pelo menos duas pessoas elegíveis, fora da sala AFK, sem mudo ou surdez. O bot verifica os canais a cada 30 segundos. Desconexão e reinício interrompem a contagem parcial.
+- /antiraid ativar exige Gerenciar servidor, MEMBER_EVENTS=true e Server Members Intent. Use um canal privado da equipe onde a Suzu possa falar. Oito entradas em 20 segundos ou quatro contas com menos de sete dias em 30 segundos disparam um alerta e pausam os cargos e boas-vindas da Suzu por cinco minutos. Não há banimentos nem bloqueio de convites. Revise os acessos manualmente.
+- /dashboard gera uma página HTML privada com totais e XP mensal, sem dados individuais. Para consultar dados atuais em uma máquina confiável, defina GUILD_ID e LOCAL_PANEL=true e abra http://127.0.0.1:8787/ nessa máquina. Atualize a página para recarregar. A porta é local e não tem login. Não a exponha à internet ou em host compartilhado.
+
+### Negócios
+
+1. /leiloar reserva uma unidade do inventário por uma hora. Consulte /leiloes e use /lance com ID e valor total. O maior lance fica reservado. Se for superado, volta à carteira. Sem comprador, o item retorna ao vendedor.
+2. /imovel consultar mostra os preços. Cada usuário pode ter um imóvel. Use receber a cada 24 h para coletar 2% do custo e vender para recuperar 80%. A coleta não acumula.
+3. /contratar reserva um salário de um turno. O destinatário usa /contrato listar e aceita ou recusa pelo ID em até 24 horas. O contratante pode cancelar antes do aceite. O próximo /trabalhar em até 24 horas paga o contrato ativo mais próximo do vencimento. A expiração restitui o saldo. Não há aviso automático ao destinatário.
+4. A liquidação roda ao iniciar e a cada 15 segundos. O saldo disponível exclui valores reservados. Operações são em Rin fictícios.
+
+Antes de atualizar, preserve uma cópia do banco em diretório persistente. A migração adiciona as tabelas de negócios e atividade sem alterar os saldos existentes. Para voltar à V0.2, use a cópia anterior com a aplicação parada.
